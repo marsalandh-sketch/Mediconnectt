@@ -1,0 +1,680 @@
+================================================================================
+          MEDICONNECT - APPOINTMENT NOTIFICATION FLOW GUIDE
+================================================================================
+
+📋 COMPLETE FLOW DOCUMENTATION
+================================================================================
+
+1. PATIENT APPOINTMENT REQUEST FLOW
+================================================================================
+
+STEP 1: Patient Searches for Doctor
+------------------------------------
+Location: Patient Dashboard → Find Doctor
+File: lib/doctor_search_page.dart
+
+Actions:
+- Patient opens "Find Doctor" section
+- Searches/filters doctors by specialty, rating, location
+- Views doctor profiles with details:
+  * Name, specialty, qualification
+  * Experience, rating, reviews
+  * Consultation fee
+  * Availability
+  * Hospital/clinic address
+
+STEP 2: Patient Selects Doctor
+-------------------------------
+- Patient clicks "Book Appointment" button
+- Modal appears with service type options:
+  * Online Consultation (Video call)
+  * Home Visit (Doctor visits patient's home)
+
+STEP 3: Patient Fills Appointment Details
+------------------------------------------
+Location: Appointment Booking Page
+File: lib/appointment_booking_page.dart
+
+Patient Enters:
+✓ Appointment Date (using date picker)
+✓ Appointment Time (using time picker)
+✓ Symptoms (Required - text field)
+✓ Additional Notes (Optional - text field)
+
+Doctor Information Shown:
+- Doctor name
+- Doctor specialty
+- Selected service type
+
+STEP 4: Patient Submits Request
+--------------------------------
+Actions:
+- Patient clicks "Send Request" button
+- Loading indicator appears
+- Backend API call is made:
+  
+  API Endpoint: POST /api/appointments/
+  Data Sent:
+  {
+    "doctor_id": 5,
+    "appointment_date": "2025-11-15",
+    "appointment_time": "10:00:00",
+    "symptoms": "Fever and headache for 3 days",
+    "notes": "Additional information",
+    "status": "pending"
+  }
+
+STEP 5: Backend Creates Appointment
+------------------------------------
+Backend Actions:
+1. Creates new Appointment record with status = "pending"
+2. Automatically creates Notification for doctor:
+   
+   Notification Details:
+   - user_id: Doctor's ID
+   - notification_type: "appointment"
+   - title: "New Appointment Request"
+   - message: "New appointment request from [Patient Name]"
+   - related_id: Appointment ID
+   - is_read: false
+   - created_at: Current timestamp
+
+3. Returns appointment data to frontend
+
+STEP 6: Success Dialog Appears
+-------------------------------
+Patient Sees:
+✅ Green checkmark icon
+✅ "Request Sent!" heading
+✅ Confirmation message
+⏳ Orange box with waiting message:
+   "Please wait for the doctor to accept your request. 
+    You will be notified once confirmed."
+
+Appointment Details Displayed:
+- Date: Wednesday, November 15, 2025
+- Time: 10:00 AM
+- Service: Online Consultation
+
+Button: "Got It!" → Closes dialog and returns to doctor search
+
+Database Status at This Point:
+-------------------------------
+Appointment Table:
+  ID: 25
+  Patient: farhan (ID: 3)
+  Doctor: Dr. Ayesha Rahman (ID: 5)
+  Date: 2025-11-15
+  Time: 10:00:00
+  Status: pending ← IMPORTANT
+  Symptoms: "Fever and headache for 3 days"
+
+Notification Table (Doctor):
+  ID: 55
+  User: Dr. Ayesha Rahman (ID: 5)
+  Type: appointment
+  Title: "New Appointment Request"
+  Message: "New appointment request from Farhan"
+  Related ID: 25
+  Is Read: false ← Doctor hasn't seen it yet
+
+
+================================================================================
+2. DOCTOR NOTIFICATION & ACCEPTANCE FLOW
+================================================================================
+
+STEP 7: Doctor Logs In
+-----------------------
+Location: Login Page
+Credentials: 
+  Username: ayesha_rahman
+  Password: password123
+
+Actions:
+- Doctor enters credentials
+- Backend validates and returns JWT token
+- Frontend redirects to Doctor Dashboard
+
+STEP 8: Doctor Sees Notification Bell
+--------------------------------------
+Location: Doctor Dashboard (Top Right)
+File: lib/doctor_dashboard.dart
+
+Visual Indicators:
+🔔 Bell icon with red badge showing unread count
+Example: Badge shows "1" (one unread notification)
+
+STEP 9: Doctor Opens Notifications
+-----------------------------------
+Actions:
+- Doctor clicks notification bell
+- Notification panel/page opens
+- Shows list of notifications sorted by date (newest first)
+
+Notification Display:
+┌─────────────────────────────────────────┐
+│ 🔔 New Appointment Request              │
+│                                         │
+│ New appointment request from Farhan     │
+│                                         │
+│ Date: 2025-11-15 at 10:00 AM           │
+│ Symptoms: Fever and headache           │
+│                                         │
+│ [View Details] [Accept] [Reject]       │
+│                                         │
+│ 2 hours ago                            │
+└─────────────────────────────────────────┘
+
+STEP 10: Doctor Views Appointment Details
+------------------------------------------
+Actions:
+- Doctor clicks "View Details" or notification itself
+- Full appointment information displayed:
+  
+  Patient Information:
+  - Name: Farhan
+  - Phone: +92 300 1234567
+  - Age: 28
+  - Gender: Male
+  - Blood Group: O+
+  
+  Appointment Details:
+  - Date: Wednesday, November 15, 2025
+  - Time: 10:00 AM
+  - Service Type: Online Consultation
+  - Symptoms: Fever and headache for 3 days
+  - Additional Notes: (if any)
+  
+  Medical History (if available):
+  - Allergies
+  - Chronic conditions
+  - Current medications
+
+STEP 11: Doctor Accepts Appointment
+------------------------------------
+Actions:
+- Doctor clicks "Accept" or "Confirm" button
+- Confirmation dialog may appear
+- Backend API call is made:
+
+  API Endpoint: POST /api/appointments/25/confirm/
+  Headers: Authorization: Bearer {doctor_jwt_token}
+
+STEP 12: Backend Updates Appointment Status
+--------------------------------------------
+Backend Actions:
+1. Updates Appointment status from "pending" to "confirmed"
+2. Saves timestamp of confirmation
+3. Automatically creates Notification for patient:
+   
+   Notification Details:
+   - user_id: Patient's ID (Farhan)
+   - notification_type: "appointment"
+   - title: "Appointment Confirmed"
+   - message: "Your appointment with Dr. Ayesha Rahman has been confirmed"
+   - related_id: 25 (Appointment ID)
+   - is_read: false
+   - created_at: Current timestamp
+
+4. Returns updated appointment data
+
+Database Status After Acceptance:
+----------------------------------
+Appointment Table:
+  ID: 25
+  Patient: farhan (ID: 3)
+  Doctor: Dr. Ayesha Rahman (ID: 5)
+  Date: 2025-11-15
+  Time: 10:00:00
+  Status: confirmed ← CHANGED from "pending"
+  Confirmed At: 2025-10-28 10:30:00
+
+Notification Table (Original - Doctor):
+  ID: 55
+  User: Dr. Ayesha Rahman (ID: 5)
+  Is Read: true ← Doctor marked as read
+
+Notification Table (New - Patient):
+  ID: 56
+  User: Farhan (ID: 3)
+  Type: appointment
+  Title: "Appointment Confirmed"
+  Message: "Your appointment with Dr. Ayesha Rahman has been confirmed"
+  Related ID: 25
+  Is Read: false ← Patient hasn't seen it yet
+
+STEP 13: Doctor Sees Success Message
+-------------------------------------
+Success Toast/Snackbar:
+✅ "Appointment confirmed successfully!"
+
+Actions Available:
+- View appointment in calendar
+- Send message to patient (chat)
+- Add to schedule
+- Set reminder
+
+
+================================================================================
+3. PATIENT NOTIFICATION RECEPTION FLOW
+================================================================================
+
+STEP 14: Patient Logs In Again
+-------------------------------
+Credentials:
+  Username: farhan
+  Password: password123
+
+Actions:
+- Patient enters credentials
+- Backend validates JWT token
+- Frontend redirects to Patient Dashboard
+
+STEP 15: Patient Sees Notification
+-----------------------------------
+Location: Patient Dashboard (Top Right)
+Visual: 🔔 Bell icon with red badge showing "1"
+
+STEP 16: Patient Opens Notification
+------------------------------------
+Actions:
+- Patient clicks notification bell
+- Notification panel opens
+
+Notification Display:
+┌─────────────────────────────────────────┐
+│ ✅ Appointment Confirmed                │
+│                                         │
+│ Your appointment with Dr. Ayesha Rahman │
+│ has been confirmed                      │
+│                                         │
+│ Date: Nov 15, 2025 at 10:00 AM         │
+│ Service: Online Consultation           │
+│                                         │
+│ [View Details] [Chat with Doctor]      │
+│                                         │
+│ 1 hour ago                             │
+└─────────────────────────────────────────┘
+
+STEP 17: Patient Views Confirmed Appointment
+---------------------------------------------
+Location: Patient Dashboard → Upcoming Appointments
+
+Appointment Card Shows:
+┌─────────────────────────────────────────┐
+│ Dr. Ayesha Rahman                       │
+│ Cardiologist                            │
+│                                         │
+│ 📅 Wed, Nov 15, 2025                   │
+│ 🕐 10:00 AM                            │
+│ 💻 Online Consultation                 │
+│                                         │
+│ Status: CONFIRMED ✅                   │
+│                                         │
+│ [Join Video Call] [Chat] [Cancel]      │
+└─────────────────────────────────────────┘
+
+Actions Available:
+- Join video consultation (on appointment day)
+- Send message to doctor
+- View doctor profile
+- Cancel appointment (if needed)
+- Add to personal calendar
+- Set reminder
+
+
+================================================================================
+4. ALTERNATIVE FLOWS
+================================================================================
+
+REJECTION FLOW (If Doctor Rejects):
+------------------------------------
+Step A: Doctor clicks "Reject" button
+Step B: Backend updates appointment status to "cancelled"
+Step C: Notification sent to patient:
+        Title: "Appointment Request Declined"
+        Message: "Dr. Ayesha Rahman is not available at the requested time.
+                 Please select a different time slot."
+
+CANCELLATION BY PATIENT:
+------------------------
+Step A: Patient clicks "Cancel" on appointment
+Step B: Backend updates status to "cancelled"
+Step C: Notification sent to doctor:
+        Title: "Appointment Cancelled"
+        Message: "Farhan has cancelled the appointment on Nov 15, 2025"
+
+RESCHEDULING:
+-------------
+Step A: Either party requests reschedule
+Step B: New date/time selection
+Step C: Status changes to "pending" again
+Step D: Notification flow repeats
+
+
+================================================================================
+5. TECHNICAL IMPLEMENTATION DETAILS
+================================================================================
+
+FRONTEND FILES CREATED/MODIFIED:
+---------------------------------
+✓ lib/services/appointment_service.dart - NEW
+  Purpose: Handle all appointment-related API calls
+  Methods:
+  - bookAppointment()
+  - getAppointments()
+  - confirmAppointment()
+  - cancelAppointment()
+  - getAppointmentStats()
+
+✓ lib/services/notification_service.dart - NEW
+  Purpose: Handle notification API calls
+  Methods:
+  - getNotifications()
+  - getUnreadCount()
+  - markAsRead()
+  - markAllAsRead()
+  - deleteNotification()
+
+✓ lib/appointment_booking_page.dart - NEW
+  Purpose: Complete appointment booking interface
+  Features:
+  - Date picker
+  - Time picker
+  - Symptoms input (required)
+  - Notes input (optional)
+  - Success dialog with waiting message
+  - Beautiful UI with animations
+
+✓ lib/doctor_search_page.dart - MODIFIED
+  Changes:
+  - Added import for AppointmentBookingPage
+  - Updated navigation to use new booking page
+  - Passes doctor data to booking page
+
+✓ lib/patient_dashboard.dart - MODIFIED
+  Changes:
+  - Fixed opacity animation error (clamped values)
+  - Ready to display appointment counts
+
+BACKEND FILES (Already Implemented):
+-------------------------------------
+✓ api/views.py - AppointmentViewSet
+  Endpoints:
+  - POST   /api/appointments/          (Create appointment)
+  - GET    /api/appointments/          (List appointments)
+  - GET    /api/appointments/{id}/     (Get specific appointment)
+  - POST   /api/appointments/{id}/confirm/  (Confirm - Doctor only)
+  - POST   /api/appointments/{id}/cancel/   (Cancel - Both)
+
+✓ api/models.py - Appointment Model
+  Fields:
+  - patient (FK to User)
+  - doctor (FK to User)
+  - appointment_date
+  - appointment_time
+  - status (pending/confirmed/cancelled/completed)
+  - symptoms
+  - notes
+  - created_at
+  - updated_at
+
+✓ api/models.py - Notification Model
+  Fields:
+  - user (FK to User)
+  - notification_type
+  - title
+  - message
+  - related_id
+  - is_read
+  - created_at
+
+
+================================================================================
+6. TESTING THE COMPLETE FLOW
+================================================================================
+
+TEST SCENARIO 1: Happy Path (Successful Booking & Acceptance)
+--------------------------------------------------------------
+1. Start backend server:
+   cd "c:\fyp project new milestone\mediconnect_backend"
+   .\venv\Scripts\activate
+   python manage.py runserver
+
+2. Start frontend:
+   cd "C:\Users\sehar\AndroidStudioProjects\Mediconnectt"
+   flutter run -d chrome
+
+3. Login as patient:
+   Username: farhan
+   Password: password123
+
+4. Go to "Find Doctor"
+
+5. Search for "Dr. Ayesha Rahman" or browse doctors
+
+6. Click "Book Appointment" on any doctor
+
+7. Select "Online Consultation"
+
+8. Fill booking form:
+   - Date: Any future date
+   - Time: Any time
+   - Symptoms: "Fever and headache for 3 days"
+   - Notes: "Urgent consultation needed"
+
+9. Click "Send Request"
+
+10. Verify success dialog appears with:
+    ✅ Green checkmark
+    ⏳ Waiting message
+    📋 Appointment details
+
+11. Click "Got It!"
+
+12. Logout
+
+13. Login as doctor:
+    Username: ayesha_rahman
+    Password: password123
+
+14. Check notification bell (should show "1")
+
+15. Click notification bell
+
+16. See appointment request from Farhan
+
+17. Click "Accept" or "Confirm"
+
+18. Verify success message
+
+19. Logout
+
+20. Login as patient again (farhan)
+
+21. Check notification bell (should show "1")
+
+22. Click notification bell
+
+23. See confirmation message from Dr. Ayesha
+
+24. Go to "Upcoming Appointments"
+
+25. Verify appointment status is "CONFIRMED"
+
+✅ TEST PASSED if all steps work as expected
+
+TEST SCENARIO 2: Rejection Flow
+--------------------------------
+Follow steps 1-13 from Test Scenario 1
+
+14. Doctor clicks "Reject" instead of "Accept"
+
+15. Logout and login as patient
+
+16. Patient sees "Appointment Request Declined" notification
+
+✅ TEST PASSED if rejection notification received
+
+TEST SCENARIO 3: Multiple Requests
+-----------------------------------
+1. Patient books 3 different appointments with 3 doctors
+
+2. Doctor 1 accepts immediately
+
+3. Doctor 2 rejects
+
+4. Doctor 3 doesn't respond (stays pending)
+
+5. Patient should see:
+   - 1 confirmed appointment
+   - 1 rejection notification
+   - 1 pending appointment
+
+✅ TEST PASSED if all statuses are correct
+
+
+================================================================================
+7. TROUBLESHOOTING
+================================================================================
+
+ISSUE: Notification not appearing for doctor
+SOLUTION:
+- Check backend logs for API errors
+- Verify notification was created in database:
+  python manage.py shell
+  >>> from api.models import Notification
+  >>> Notification.objects.filter(user__username='ayesha_rahman')
+- Check JWT token is valid
+- Ensure notification service is fetching correctly
+
+ISSUE: Appointment not saving
+SOLUTION:
+- Check backend logs
+- Verify doctor_id is correct
+- Check date format (should be YYYY-MM-DD)
+- Check time format (should be HH:MM:SS)
+
+ISSUE: Success dialog not showing
+SOLUTION:
+- Check browser console for errors
+- Verify AppointmentService.bookAppointment returns data
+- Check if response status is 200 or 201
+
+ISSUE: Opacity error still appearing
+SOLUTION:
+- Run: flutter clean
+- Run: flutter pub get
+- Restart app with: flutter run -d chrome --hot
+
+
+================================================================================
+8. API ENDPOINTS REFERENCE
+================================================================================
+
+APPOINTMENTS:
+-------------
+POST   /api/appointments/
+       Create new appointment
+       Body: { doctor_id, appointment_date, appointment_time, symptoms, notes }
+       Returns: Appointment object with status "pending"
+
+GET    /api/appointments/
+       Get all appointments for current user
+       Returns: List of appointments
+
+POST   /api/appointments/{id}/confirm/
+       Confirm appointment (doctor only)
+       Returns: Updated appointment with status "confirmed"
+
+POST   /api/appointments/{id}/cancel/
+       Cancel appointment
+       Returns: Updated appointment with status "cancelled"
+
+NOTIFICATIONS:
+--------------
+GET    /api/notifications/
+       Get all notifications for current user
+       Returns: List of notifications
+
+PATCH  /api/notifications/{id}/read/
+       Mark notification as read
+       Returns: Updated notification
+
+
+================================================================================
+9. DATABASE SCHEMA REFERENCE
+================================================================================
+
+Appointment Table (api_appointment):
+-------------------------------------
+id                  INTEGER PRIMARY KEY
+patient_id          INTEGER FK(auth_user)
+doctor_id           INTEGER FK(auth_user)
+appointment_date    DATE
+appointment_time    TIME
+status              VARCHAR (pending/confirmed/cancelled/completed)
+symptoms            TEXT
+notes               TEXT
+created_at          DATETIME
+updated_at          DATETIME
+
+Notification Table (api_notification):
+---------------------------------------
+id                  INTEGER PRIMARY KEY
+user_id             INTEGER FK(auth_user)
+notification_type   VARCHAR (appointment/message/system)
+title               VARCHAR(255)
+message             TEXT
+related_id          INTEGER (reference to related object)
+is_read             BOOLEAN (default: false)
+created_at          DATETIME
+
+
+================================================================================
+10. SUMMARY
+================================================================================
+
+PATIENT FLOW:
+1. Search doctor ✓
+2. Select doctor ✓
+3. Choose service type ✓
+4. Fill appointment details ✓
+5. Submit request ✓
+6. See success dialog with waiting message ✓
+7. Wait for doctor acceptance ⏳
+8. Receive confirmation notification 🔔
+9. View confirmed appointment ✓
+
+DOCTOR FLOW:
+1. Login to dashboard ✓
+2. See notification bell with badge 🔔
+3. Open notifications ✓
+4. View appointment request details ✓
+5. Accept or reject ✓
+6. Patient receives notification automatically ✅
+
+BACKEND AUTO-ACTIONS:
+- Create appointment with status "pending" ✓
+- Create notification for doctor when patient books ✓
+- Update status to "confirmed" when doctor accepts ✓
+- Create notification for patient when doctor confirms ✓
+- All done automatically via Django signals and views ✓
+
+
+================================================================================
+END OF GUIDE
+================================================================================
+
+Created: October 28, 2025
+Last Updated: October 28, 2025
+Version: 1.0
+
+For support or questions, refer to:
+- MEDICONNECT_COMPLETE_DOCUMENTATION.txt
+- MEDICONNECT_ARCHITECTURE.puml
+- MEDICONNECT_TEST_CASES.md
+
+================================================================================
+
+

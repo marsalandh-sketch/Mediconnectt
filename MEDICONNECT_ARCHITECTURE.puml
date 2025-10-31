@@ -1,0 +1,232 @@
+@startuml MediConnect System Architecture
+
+title MEDICONNECT - Complete System Architecture
+
+' Define colors
+skinparam packageStyle rectangle
+skinparam backgroundColor #FEFEFE
+skinparam shadowing false
+
+' ================================
+' FRONTEND LAYER
+' ================================
+package "Flutter Frontend" #E3F2FD {
+  
+  package "Authentication" #BBDEFB {
+    [Login Page] as LP
+    [Patient Signup] as PS
+    [Doctor Signup] as DS
+    [Role Selection] as RS
+  }
+  
+  package "Patient Module" #C8E6C9 {
+    [Patient Dashboard] as PD
+    [Patient Profile] as PP
+    [Doctor Search] as DSP
+    [Appointments] as PA
+    [Medical Records] as PMR
+    [Chat Screen] as PC
+    [Pharmacy Orders] as PPH
+    [Equipment Orders] as PEQ
+    [Wearable Data] as PWD
+  }
+  
+  package "Doctor Module" #FFF9C4 {
+    [Doctor Dashboard] as DD
+    [Doctor Profile] as DP
+    [Doctor Appointments] as DA
+    [Patient Records] as DPR
+    [Prescriptions] as DPS
+    [Doctor Chat] as DC
+    [Notifications] as DN
+  }
+  
+  package "Services Layer" #FFCCBC {
+    [API Service] as AS
+    [Auth Service] as AUS
+    [Profile Service] as PRS
+  }
+}
+
+' ================================
+' BACKEND LAYER
+' ================================
+package "Django Backend API" #FFF3E0 {
+  
+  package "API Endpoints" #FFE0B2 {
+    [Auth API] as AAPI
+    [Profile API] as PAPI
+    [Appointment API] as APAPI
+    [Medical Record API] as MRAPI
+    [Prescription API] as PRAPI
+    [Chat API] as CAPI
+    [Pharmacy API] as PHAPI
+    [Equipment API] as EQAPI
+    [Wearable API] as WAPI
+    [Notification API] as NAPI
+  }
+  
+  package "Business Logic" #FFAB91 {
+    [Authentication] as AUTH
+    [Authorization] as AUTHZ
+    [Validation] as VAL
+    [Notification System] as NSYS
+  }
+}
+
+' ================================
+' DATABASE LAYER
+' ================================
+database "SQLite Database" #E1BEE7 {
+  
+  package "User Management" #CE93D8 {
+    [User] as U
+    [Patient Profile] as PPF
+    [Doctor Profile] as DPF
+  }
+  
+  package "Medical Data" #B39DDB {
+    [Appointment] as APT
+    [Medical Record] as MR
+    [Prescription] as PR
+    [Wearable Data] as WD
+  }
+  
+  package "Communication" #9FA8DA {
+    [Chat Message] as CM
+    [Notification] as NOT
+  }
+  
+  package "E-Commerce" #90CAF9 {
+    [Pharmacy Order] as PHO
+    [Equipment Order] as EQO
+  }
+  
+  package "Reviews" #80CBC4 {
+    [Doctor Review] as DR
+  }
+}
+
+' ================================
+' CONNECTIONS: Frontend -> Services
+' ================================
+LP --> AS : HTTP Request
+PS --> AS
+DS --> AS
+PD --> AS
+PP --> AS
+DSP --> AS
+PA --> AS
+PMR --> AS
+PC --> AS
+PPH --> AS
+PEQ --> AS
+PWD --> AS
+
+DD --> AS
+DP --> AS
+DA --> AS
+DPR --> AS
+DPS --> AS
+DC --> AS
+DN --> AS
+
+AS --> AUS : JWT Auth
+AS --> PRS : Profile State
+
+' ================================
+' CONNECTIONS: Services -> Backend
+' ================================
+AS --> AAPI : POST /api/auth/login
+AS --> PAPI : GET /api/profiles
+AS --> APAPI : POST /api/appointments
+AS --> MRAPI : GET /api/medical-records
+AS --> PRAPI : GET /api/prescriptions
+AS --> CAPI : POST /api/chat/messages
+AS --> PHAPI : POST /api/pharmacy/orders
+AS --> EQAPI : POST /api/equipment/orders
+AS --> WAPI : POST /api/wearable
+AS --> NAPI : GET /api/notifications
+
+' ================================
+' CONNECTIONS: Backend -> Business Logic
+' ================================
+AAPI --> AUTH
+PAPI --> AUTHZ
+APAPI --> VAL
+APAPI --> NSYS
+MRAPI --> AUTHZ
+PRAPI --> AUTHZ
+NAPI --> NSYS
+
+' ================================
+' CONNECTIONS: Backend -> Database
+' ================================
+AAPI --> U : Create/Validate
+PAPI --> PPF
+PAPI --> DPF
+APAPI --> APT
+APAPI --> NOT
+MRAPI --> MR
+PRAPI --> PR
+CAPI --> CM
+PHAPI --> PHO
+EQAPI --> EQO
+WAPI --> WD
+NAPI --> NOT
+
+' ================================
+' DATABASE RELATIONSHIPS
+' ================================
+U "1" -- "0..1" PPF : has
+U "1" -- "0..1" DPF : has
+PPF "1" -- "*" APT : books
+DPF "1" -- "*" APT : receives
+APT "1" -- "0..1" MR : generates
+MR "1" -- "*" PR : contains
+PPF "1" -- "*" CM : sends
+DPF "1" -- "*" CM : sends
+PPF "1" -- "*" NOT : receives
+DPF "1" -- "*" NOT : receives
+PPF "1" -- "*" PHO : places
+PPF "1" -- "*" EQO : places
+PPF "1" -- "*" WD : tracks
+PPF "1" -- "*" DR : writes
+DPF "1" -- "*" DR : receives
+
+' ================================
+' NOTES
+' ================================
+note right of AS
+  **API Service**
+  - Base URL: localhost:8000
+  - HTTP Client
+  - Error Handling
+  - Token Management
+end note
+
+note right of AUTH
+  **JWT Authentication**
+  - Access Token
+  - Refresh Token
+  - Token Validation
+end note
+
+note bottom of U
+  **User Model**
+  - id, username, email
+  - password (hashed)
+  - first_name, last_name
+  - is_patient, is_doctor
+end note
+
+note bottom of APT
+  **Appointment Flow**
+  1. Patient books
+  2. Notification to doctor
+  3. Doctor confirms/cancels
+  4. Notification to patient
+end note
+
+@enduml
+
